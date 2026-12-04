@@ -57,6 +57,11 @@ input[type=number]{width:64px}input[type=range]{flex:1;min-width:120px}
  </div>
  <div class="panel"><h2>2. 対戦する</h2>
   <div class="row">使うデッキ<select id="decks"></select><button class="s" id="delDeck">削除</button></div>
+  <div class="row"><button id="makeCode">デッキコードを発行</button></div>
+  <div class="row"><input id="inCode" placeholder="デッキコードを入力" maxlength="12"><button id="getCode">受け取る</button></div>
+  <div id="codeOut" class="row"></div>
+  <div class="row"><button class="s" id="bundle">自分のデッキ入りのファイルを作る</button></div>
+  <div class="row"><button class="s" id="expDeck">デッキをファイルに書き出す</button><label class="btn s">ファイルから追加<input type="file" id="impDeck" accept=".json,application/json" hidden></label></div>
   <div class="row">名前<input id="name" value="プレイヤー" maxlength="10"></div>
   <div class="row"><input id="code" placeholder="部屋コード(英数字)" maxlength="12"><button id="host">部屋を作る</button><button id="join">部屋に入る</button></div>
   <div class="row"><button class="s" id="solo">一人回し(両方操作)</button></div>
@@ -83,10 +88,25 @@ const ZN={battle:'バトルゾーン',shield:'シールド',mana:'マナ',hand:'
 const okImg=s=>typeof s==='string'&&s.startsWith('data:image/');
 
 // ===== デッキ読み込み =====
+const BASE=document.documentElement.cloneNode(true);
 let img=null,picks=[],decks=[];
-try{decks=JSON.parse(localStorage.getItem('dm_decks')||'[]')}catch(e){}
 function fillDecks(){const s=$('decks');s.innerHTML='';decks.forEach((d,i)=>{const o=el('option',null,`${d.name}(${d.cards.reduce((a,c)=>a+c.n,0)}枚)`);o.value=i;s.appendChild(o)})}
-function store(){try{localStorage.setItem('dm_decks',JSON.stringify(decks));return true}catch(e){return false}}
+// IndexedDB に保存(たくさんのデッキが入る)
+const db=new Promise((ok,ng)=>{try{const r=indexedDB.open('dm_table',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error)}catch(e){ng(e)}});
+db.catch(()=>{});
+async function store(){try{const d=await db;await new Promise((ok,ng)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(decks.filter(d=>!d.b),'decks');t.oncomplete=ok;t.onerror=t.onabort=()=>ng(t.error)});return true}catch(e){return false}}
+async function loadDecks(){let saved=null;try{const d=await db;saved=await new Promise(ok=>{const r=d.transaction('kv').objectStore('kv').get('decks');r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)})}catch(e){}
+ if(!saved){try{saved=JSON.parse(localStorage.getItem('dm_decks')||'[]')}catch(e){saved=[]}}
+ let inFile=[];try{const t=$('bundled');if(t)inFile=JSON.parse(t.textContent).map(cleanDeck).filter(Boolean)}catch(e){}
+ inFile.forEach(d=>d.b=1);const same=d=>JSON.stringify(d.cards);const have=new Set(saved.map(same));
+ decks=inFile.filter(d=>!have.has(same(d))).concat(saved,decks);fillDecks()}
+// デッキの受け渡し(ファイル)
+const safeImg=s=>okImg(s)&&!/["\\]/.test(s);
+function cleanDeck(d){if(!d||!Array.isArray(d.cards))return null;const cards=d.cards.slice(0,100).filter(c=>c&&safeImg(c.img)).map(c=>({img:c.img,n:Math.max(1,Math.min(40,c.n|0))}));return cards.length?{name:String(d.name||'デッキ').slice(0,20),cards}:null}
+$('expDeck').onclick=()=>{const d=decks[+$('decks').value];if(!d)return alert('先にデッキを保存してください');
+ const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));a.download=d.name.replace(/[\\/:*?"<>|]/g,'')+'.deck.json';document.body.appendChild(a);a.click();a.remove()};
+$('impDeck').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let d=null;try{if(f.size<2e7)d=cleanDeck(JSON.parse(await f.text()))}catch(x){}
+ if(!d)return alert('デッキのファイルではありません');decks.push(d);const ok=await store();fillDecks();$('decks').value=decks.length-1;alert(ok?`「${d.name}」を追加しました`:'追加しましたが、端末に保存できませんでした')};
 function rects(){
  const v=id=>+$(id).value||0,W=img.width,H=img.height;
  const C=Math.max(1,Math.min(15,v('cols'))),R=Math.max(1,Math.min(15,v('rows')));
@@ -115,13 +135,13 @@ const total=()=>picks.reduce((a,c)=>a+c.n,0);
 function drawPicks(){const g=$('picks');g.innerHTML='';picks.forEach(p=>{const d=el('div','pick'+(p.n?'':' z')),i=el('img');i.src=p.img;i.onclick=()=>modal(b=>b.appendChild(big(p.img)));d.appendChild(i);
  const r=el('div','row');const m=el('button','s','−'),a=el('button','s','＋');m.onclick=()=>{p.n=Math.max(0,p.n-1);drawPicks()};a.onclick=()=>{p.n=Math.min(40,p.n+1);drawPicks()};r.append(m,el('b',null,p.n),a);d.appendChild(r);g.appendChild(d)});
  $('total').textContent=`合計 ${total()}枚`}
-$('saveDeck').onclick=()=>{const cards=picks.filter(p=>p.n);if(!cards.length)return;const t=total();
+$('saveDeck').onclick=async()=>{const cards=picks.filter(p=>p.n);if(!cards.length)return;const t=total();
  if(t!==40&&!confirm(`${t}枚です(通常は40枚)。このまま保存する?`))return;
  decks.push({name:$('dname').value.trim()||'デッキ'+(decks.length+1),cards});
- const ok=store();fillDecks();$('decks').value=decks.length-1;
+ const ok=await store();fillDecks();$('decks').value=decks.length-1;
  alert(ok?'保存しました':'保存容量がいっぱいです。このページを開いている間だけ使えます')};
 $('delDeck').onclick=()=>{const i=+$('decks').value;if(decks[i]&&confirm(`「${decks[i].name}」を削除する?`)){decks.splice(i,1);store();fillDecks()}};
-fillDecks();
+loadDecks();
 
 // ===== ゲーム本体(ホストが管理) =====
 let S=null,mode=null,ME=0,V=null,peer=null,conn=null,IMG={},sent=new Set(),pendingStack=null,UID=0,myDeck=null;
@@ -242,5 +262,30 @@ $('join').onclick=()=>{const d=deckNow(),id=d&&roomId();if(!id||!netReady())retu
   conn.on('open',()=>conn.send({t:'hello',name:myName(),deck:d.cards}));
   conn.on('data',m=>{if(m&&m.t==='state'){Object.entries(m.imgs).forEach(([k,v])=>{if(okImg(v)&&!/["\\]/.test(v))IMG[k]=v});V=m.V;render()}});
   conn.on('close',lost)})};
+
+// ===== デッキコード(相手に直接送る。サーバーには保存しない) =====
+let codePeer=null,getPeer=null;
+const newCode=()=>{const a='abcdefghjkmnpqrstuvwxyz23456789',r=crypto.getRandomValues(new Uint8Array(8));return[...r].map(x=>a[x%a.length]).join('')};
+$('makeCode').onclick=()=>{const d=decks[+$('decks').value];if(!d)return alert('先にデッキを保存してください');if(!netReady())return;
+ if(codePeer)codePeer.destroy();const code=newCode(),deck=JSON.parse(JSON.stringify(d)),out=$('codeOut');out.textContent='コードを作っています…';
+ codePeer=new Peer('dmdeck-'+code);
+ codePeer.on('open',()=>out.textContent=`「${deck.name}」のデッキコード: ${code}(このページを開いている間だけ有効)`);
+ codePeer.on('error',e=>out.textContent='コードを作れませんでした: '+e.type);
+ codePeer.on('connection',c=>c.on('open',()=>c.send({t:'deck',deck})))};
+$('getCode').onclick=()=>{const code=$('inCode').value.trim().toLowerCase().replace(/[^a-z0-9]/g,''),out=$('codeOut');if(!code)return alert('デッキコードを入れてください');if(!netReady())return;
+ if(getPeer)getPeer.destroy();const p=getPeer=new Peer();let done=false;out.textContent='受け取り中…';
+ const fail=()=>{if(!done&&getPeer===p){out.textContent='受け取れませんでした。コードと、相手がページを開いたままかを確認してください';p.destroy()}};
+ const timer=setTimeout(fail,30000);
+ p.on('error',()=>{clearTimeout(timer);fail()});
+ p.on('open',()=>{const c=p.connect('dmdeck-'+code,{reliable:true});c.on('data',async m=>{const d=m&&m.t==='deck'&&cleanDeck(m.deck);if(!d||done)return;done=true;clearTimeout(timer);p.destroy();
+  decks.push(d);const ok=await store();fillDecks();$('decks').value=decks.length-1;out.textContent=ok?`「${d.name}」を受け取って保存しました`:`「${d.name}」を受け取りました(端末への保存は失敗)`})})};
+
+// ===== 自分のデッキ入りのファイルを作る =====
+$('bundle').onclick=()=>{if(!decks.length)return alert('先にデッキを保存してください');
+ const root=BASE.cloneNode(true),old=root.querySelector('#bundled');if(old)old.remove();
+ const t=document.createElement('script');t.type='application/json';t.id='bundled';
+ t.textContent=JSON.stringify(decks.map(d=>({name:d.name,cards:d.cards}))).replace(/</g,'\\u003c');
+ const first=root.querySelector('body script');first.parentNode.insertBefore(t,first);
+ const a=el('a');a.href=URL.createObjectURL(new Blob(['<!DOCTYPE html>\n'+root.outerHTML],{type:'text/html'}));a.download='duema_table_decks.html';document.body.appendChild(a);a.click();a.remove()};
 </script>
 </body></html>
