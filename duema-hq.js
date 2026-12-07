@@ -52,7 +52,7 @@ render=function(){renderBase();if(!V)return;
   if(c&&IMG[c.k])modal(b=>b.append(el('h2',null,`シールド${n.no}番がブレイクされた(手札に加わりました)`),big(IMG[c.k])))}
  const d=V.direct;if(d&&d.id!==seenDirect){seenDirect=d.id;modal(b=>b.appendChild(el('h2',null,`⚔ ${d.by}のダイレクトアタック!`)))}};
 // ===== ver 1.7: 遊びやすさ・見やすさの改良 =====
-$('ver').textContent='ver 1.7(2026-12-08更新・ターン自動進行/見やすさ改良)';
+$('ver').textContent='ver 1.8(2026-12-08更新・上のカードだけ移動/ターン枠)';
 document.head.appendChild(Object.assign(document.createElement('style'),{textContent:`
 :root{--cw:clamp(40px,12.5vw,76px)}
 body{background:radial-gradient(ellipse at top,#1b2547,#0c111f 70%) fixed}
@@ -95,3 +95,27 @@ $('bEnd').textContent='ターン終了 ▶';
 $('game').children[1].textContent='山札→手札でドロー / 手札→マナでチャージ / ダブルタップでタップ / 相手のシールドを押すとブレイク';
 const newGameBase=newGame;
 newGame=function(){newGameBase.apply(null,arguments);if(mode==='solo')ME=S.turn};
+// ===== ver 1.8: 重なったカードの一番上だけ移動 / ターン中の枠を強調 =====
+document.head.appendChild(Object.assign(document.createElement('style'),{textContent:`
+.mat.turn{border:4px solid #ffd866;background:#2b2710!important;box-shadow:0 0 18px #ffd866aa}
+.mat.turn .area{background:#1e1b0a;border-color:#a8902f}
+.mat.turn .zl{color:#ffe38a}
+.peel{margin:8px 0 2px;padding:6px;border:1px dashed #ffd866;border-radius:8px}
+`}));
+const actBase3=act;
+act=function(pi,a){
+ if(a.t!=='peel')return actBase3(pi,a);
+ const p=S.p[pi];if(!p||!Object.hasOwn(ZN,a.to))return;
+ const f=find(p,a.u);if(!f)return;const[z,i,c]=f;if(!c.under.length)return;
+ const nt=c.under[0];nt.under=c.under.slice(1);nt.tp=c.tp;nt.fd=0;c.under=[];p[z][i]=nt;reset(c);
+ if(a.to==='deck'){a.bottom?p.deck.push(c):p.deck.unshift(c)}else p[a.to].push(c);
+ lg(`${p.name}: 重なった一番上のカードだけ ${ZN[z]} → ${ZN[a.to]}`)};
+const openBase3=openCard;
+openCard=function(pi,z,c){openBase3(pi,z,c);
+ if(!canOp(pi)||!c.under.length||z==='deck')return;
+ const box=el('div','peel');box.appendChild(el('div','zl','一番上のカードだけ動かす(下のカードは残る)'));
+ const r=el('div','row');
+ const add=(t,to,bottom)=>{const x=el('button','s',t);x.onclick=()=>{close();send({t:'peel',u:c.u,to,bottom},pi)};r.appendChild(x)};
+ ['hand','mana','grave','shield','battle','ex'].forEach(to=>{if(to!==z)add(ZN[to]+'へ',to)});
+ add('山札の上へ','deck');add('山札の下へ','deck',true);
+ box.appendChild(r);$('mbox').insertBefore(box,$('mbox').lastElementChild)};
