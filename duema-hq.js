@@ -51,3 +51,47 @@ render=function(){renderBase();if(!V)return;
  const n=V.note;if(n&&n.id!==seenNote){seenNote=n.id;const c=n.to===ME&&mode!=='solo'&&V.p[ME].hand.find(x=>x.u===n.u);
   if(c&&IMG[c.k])modal(b=>b.append(el('h2',null,`シールド${n.no}番がブレイクされた(手札に加わりました)`),big(IMG[c.k])))}
  const d=V.direct;if(d&&d.id!==seenDirect){seenDirect=d.id;modal(b=>b.appendChild(el('h2',null,`⚔ ${d.by}のダイレクトアタック!`)))}};
+// ===== ver 1.7: 遊びやすさ・見やすさの改良 =====
+$('ver').textContent='ver 1.7(2026-12-08更新・ターン自動進行/見やすさ改良)';
+document.head.appendChild(Object.assign(document.createElement('style'),{textContent:`
+:root{--cw:clamp(40px,12.5vw,76px)}
+body{background:radial-gradient(ellipse at top,#1b2547,#0c111f 70%) fixed}
+.mat{box-shadow:0 2px 10px #0008}
+.mat.turn{border-color:#ffd866;box-shadow:0 0 14px #ffd86688}
+.area{transition:outline-color .1s}
+body.dragging .area{outline:2px dashed #ffd86666;outline-offset:-2px}
+body.dragging .area.over{outline:3px solid #ffd866}
+.c{box-shadow:0 1px 4px #000a}
+.c.tp{opacity:.85}
+.a-hand .c{width:calc(var(--cw)*1.15);height:calc(var(--ch)*1.15)}
+.a-hand{background:#0d1230}
+#turnb{position:sticky;top:0;z-index:4;text-align:center;font-weight:800;padding:5px;border-radius:0 0 10px 10px;background:#303a62;color:#e9e2c8}
+#turnb.me{background:#ffd866;color:#191a2a}
+#bar{border-top:1px solid #303b68;gap:5px}
+#bar button{padding:10px 12px}
+#log{max-height:64px}
+`}));
+const tb=el('div',null,'');tb.id='turnb';$('game').prepend(tb);
+// ターン終了で、次の人が自動でアンタップ+ドロー(最初のターンはドローなし)
+const actBase2=act;
+act=function(pi,a){
+ if(a.t!=='end')return actBase2(pi,a);
+ actBase2(pi,a);S.n=(S.n||0)+1;const p=S.p[S.turn];
+ [...p.battle,...p.mana].forEach(c=>c.tp=0);
+ if(p.deck.length){p.hand.push(p.deck.shift());lg(`${p.name}はアンタップしてカードを1枚引いた`)}else lg(`${p.name}の山札がない!`);
+ if(mode==='solo')ME=S.turn};
+const renderBase2=render;
+render=function(){renderBase2();if(!V)return;
+ const mine=V.turn===ME||mode==='solo';
+ tb.className=mine?'me':'';tb.textContent=mode==='solo'?`${V.p[V.turn].name}のターン`:(V.turn===ME?'あなたのターン':`${V.p[V.turn].name}のターン`);
+ [[$('top'),1-ME],[$('bottom'),ME]].forEach(([box,pi])=>{
+  const m=box.querySelector('.mat');if(m)m.classList.toggle('turn',V.turn===pi);
+  const z=box.querySelector('.a-mana .zl'),mn=V.p[pi].mana;if(z)z.textContent=`マナ ${mn.length}(使える${mn.filter(c=>!c.tp).length})`;
+  const bz=box.querySelector('.a-battle .zl');if(bz)bz.textContent=`バトルゾーン ${V.p[pi].battle.length}`})};
+const startDrag2=startDrag;
+startDrag=function(){startDrag2.apply(null,arguments);if(drag)document.body.classList.add('dragging')};
+['pointerup','pointercancel'].forEach(t=>window.addEventListener(t,()=>setTimeout(()=>document.body.classList.remove('dragging'),0)));
+$('bEnd').textContent='ターン終了 ▶';
+$('game').children[1].textContent='山札→手札でドロー / 手札→マナでチャージ / ダブルタップでタップ / 相手のシールドを押すとブレイク';
+const newGameBase=newGame;
+newGame=function(){newGameBase.apply(null,arguments);if(mode==='solo')ME=S.turn};
