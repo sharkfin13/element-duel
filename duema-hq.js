@@ -52,7 +52,7 @@ render=function(){renderBase();if(!V)return;
   if(c&&IMG[c.k])modal(b=>b.append(el('h2',null,`シールド${n.no}番がブレイクされた(手札に加わりました)`),big(IMG[c.k])))}
  const d=V.direct;if(d&&d.id!==seenDirect){seenDirect=d.id;modal(b=>b.appendChild(el('h2',null,`⚔ ${d.by}のダイレクトアタック!`)))}};
 // ===== ver 1.7: 遊びやすさ・見やすさの改良 =====
-$('ver').textContent='ver 1.8(2026-12-08更新・上のカードだけ移動/ターン枠)';
+$('ver').textContent='ver 1.9(2026-12-08更新・デッキ一覧と編集/メニュー整理)';
 document.head.appendChild(Object.assign(document.createElement('style'),{textContent:`
 :root{--cw:clamp(40px,12.5vw,76px)}
 body{background:radial-gradient(ellipse at top,#1b2547,#0c111f 70%) fixed}
@@ -119,3 +119,69 @@ openCard=function(pi,z,c){openBase3(pi,z,c);
  ['hand','mana','grave','shield','battle','ex'].forEach(to=>{if(to!==z)add(ZN[to]+'へ',to)});
  add('山札の上へ','deck');add('山札の下へ','deck',true);
  box.appendChild(r);$('mbox').insertBefore(box,$('mbox').lastElementChild)};
+// ===== ver 1.9: デッキ一覧・編集 / メニューの整理 =====
+document.head.appendChild(Object.assign(document.createElement('style'),{textContent:`
+.tabs{display:flex;gap:6px;margin:8px 0;position:sticky;top:0;z-index:3;background:#101526;padding:4px 0}
+.tabs button{flex:1;padding:12px;font-size:16px;background:#303a62;color:#e9e2c8}
+.tabs button.on{background:#ffd866;color:#191a2a}
+.sec{background:#141a33;border:1px solid #2a345f;border-radius:10px;padding:8px 10px;margin:10px 0}
+.sec h3{font-size:13px;color:#ffd866;margin:0 0 4px}
+.sec details summary{cursor:pointer;color:#ffd866;font-weight:700;padding:4px 0}
+.sec button{padding:10px 14px}
+.dk{display:flex;gap:10px;align-items:center;background:#141a33;border:2px solid #2a345f;border-radius:10px;padding:8px;margin:8px 0}
+.dk.cur{border-color:#ffd866;background:#2b2710}
+.dk img{width:54px;border-radius:5px;flex:none}
+.dk .info{flex:1;min-width:0}.dk .nm{font-weight:800;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dk .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.dk .btns button{padding:7px 12px}
+.tag{display:inline-block;background:#ffd866;color:#191a2a;border-radius:6px;padding:0 6px;font-size:11px;font-weight:800;margin-left:6px}
+.ed .grid{grid-template-columns:repeat(auto-fill,minmax(78px,1fr))}
+.ed .pick button{padding:2px 9px}
+.ed .sw{font-size:11px;padding:2px 6px;margin-top:2px}
+`}));
+const p1=$('file').closest('.panel'),p2=$('makeCode').closest('.panel'),note2=p2.nextElementSibling;
+const rowOf=id=>$(id).closest('.row'),sec=(t,...rs)=>{const d=el('div','sec');d.appendChild(el('h3',null,t));rs.forEach(r=>d.appendChild(r));return d};
+p2.querySelector('h2').remove();
+const dlist=el('div','panel');dlist.innerHTML='<h2>保存したデッキ</h2><div id="dkl"></div>';
+p1.parentNode.insertBefore(dlist,p1);p1.querySelector('h2').textContent='新しいデッキを追加';
+const codeBox=el('details');codeBox.appendChild(el('summary',null,'デッキコードで渡す・受け取る'));['makeCode','inCode','codeOut'].forEach(id=>codeBox.appendChild(rowOf(id)));
+const decksRow=rowOf('decks'),delBtn=$('delDeck');delBtn.remove();
+const net=$('net');
+p2.append(sec('使うデッキ',decksRow),sec('名前',rowOf('name')),sec('ひとりで練習',rowOf('solo')),sec('オンライン対戦(部屋コード)',rowOf('host'),net),(()=>{const d=el('div','sec');d.appendChild(codeBox);return d})());
+const tabs=el('div','tabs'),tbtn={};
+[['play','対戦する'],['deck','デッキ']].forEach(([k,t])=>{const b=el('button',null,t);b.onclick=()=>showTab(k);tabs.appendChild(b);tbtn[k]=b});
+$('home').prepend(tabs);
+function showTab(k){tbtn.play.className=k==='play'?'on':'';tbtn.deck.className=k==='deck'?'on':'';
+ [p2,note2].forEach(e=>e.style.display=k==='play'?'':'none');[dlist,p1].forEach(e=>e.style.display=k==='deck'?'':'none');renderList()}
+function renderList(){const box=$('dkl');if(!box)return;box.innerHTML='';
+ if(!decks.length){box.appendChild(el('div','muted','まだデッキがありません。下の「新しいデッキを追加」から画像を読み込んでください。'));return}
+ const cur=+$('decks').value;
+ decks.forEach((d,i)=>{const t=el('div','dk'+(i===cur?' cur':'')),im=el('img');im.src=d.cards[0].img;
+  const info=el('div','info'),nm=el('div','nm',d.name);if(i===cur)nm.appendChild(el('span','tag','使用中'));
+  info.append(nm,el('div','muted',`${d.cards.reduce((a,c)=>a+c.n,0)}枚 / ${d.cards.length}種類`));
+  const bt=el('div','btns'),mk=(x,f,s)=>{const b=el('button',s?'s':'',x);b.onclick=f;bt.appendChild(b)};
+  mk('使う',()=>{$('decks').value=i;showTab('play')});
+  mk('編集',()=>openEditor(i,{name:d.name,cards:d.cards.map(c=>({img:c.img,n:c.n}))}),true);
+  mk('削除',async()=>{if(confirm(`「${d.name}」を削除する?`)){decks.splice(i,1);await store();fillDecks()}},true);
+  info.appendChild(bt);t.append(im,info);box.appendChild(t)})}
+const fillBase=fillDecks;
+fillDecks=function(){fillBase();renderList()};
+function openEditor(i,w){
+ modal(b=>{b.classList.add('ed');b.appendChild(el('h2',null,'デッキを編集'));
+  const nm=el('input');nm.value=w.name;nm.maxLength=20;nm.style.width='100%';nm.oninput=()=>w.name=nm.value;b.appendChild(nm);
+  const tot=el('div','muted');b.appendChild(tot);const g=el('div','grid');b.appendChild(g);
+  const draw=()=>{g.innerHTML='';tot.textContent=`合計 ${w.cards.reduce((a,c)=>a+c.n,0)}枚(0枚にすると保存時に外れます)`;
+   w.cards.forEach(c=>{const d=el('div','pick'+(c.n?'':' z')),im=el('img');im.src=c.img;im.onclick=()=>{modal(bb=>bb.appendChild(big(c.img)));$('mbox').onclick=null};
+    d.appendChild(im);const r=el('div','row'),m=el('button','s','−'),a=el('button','s','＋');
+    m.onclick=()=>{c.n=Math.max(0,c.n-1);draw()};a.onclick=()=>{c.n=Math.min(40,c.n+1);draw()};r.append(m,el('b',null,c.n),a);d.appendChild(r);
+    const l=el('label','btn s sw','画像差替'),f=el('input');f.type='file';f.accept='image/*';f.hidden=true;
+    f.onchange=async()=>{if(!f.files[0])return;const keep=picks;picks=w.cards;try{await replaceCard(c,f.files[0])}finally{picks=keep;if(keep.length)drawPicks()}openEditor(i,w)};
+    l.appendChild(f);d.appendChild(l);g.appendChild(d)})};draw();
+  const r=el('div','row'),sv=el('button',null,'保存する');
+  sv.onclick=async()=>{const cards=w.cards.filter(c=>c.n>0);if(!cards.length)return alert('カードが1枚もありません');
+   decks[i]={name:(w.name||'').trim()||'デッキ',cards};const ok=await store();close();fillDecks();if(!ok)alert('端末に保存できませんでした')};
+  r.appendChild(sv);b.insertBefore(r,b.children[2])})}
+const closeBase=close;
+close=function(){closeBase();$('mbox').classList.remove('ed')};
+showTab(decks.length?'play':'deck');
+setTimeout(()=>{if(decks.length)showTab('play');else showTab('deck')},400);
