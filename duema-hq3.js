@@ -1,6 +1,6 @@
 'use strict';
 // ===== ver 2.5: Sトリガー / チャージ印 / 文明別マナ / ログ保存 / 観戦 =====
-$('ver').textContent='ver 2.5(2026-12-08更新・Sトリガー/観戦/ログ保存)';
+$('ver').textContent='ver 2.6(2026-12-08更新・ターン終了の自動アンタップ/ドローを廃止)';
 document.head.appendChild(Object.assign(document.createElement('style'),{textContent:`
 .mcv{font-size:10px;text-align:center;line-height:1.35;margin-top:2px}.mcv b{font-weight:800}
 .mcv .cg{color:#8fe3a0}.mcv .ncg{color:#a3acd0}
@@ -30,7 +30,11 @@ act=function(pi,a){const p=S.p[pi];if(!p)return;
   const c=f[2];if(c.k)S.show={k:c.k,n:p.name,id:(S.show?S.show.id:0)+1};
   lg(`⚡ ${p.name}がS・トリガー発動!`);actB9(pi,{t:'move',u:a.u,to:a.to});return}
  const f=a.t==='move'&&a.to==='mana'&&a.u?find(p,a.u):null,ch=!!(f&&f[0]==='hand'&&pi===S.turn);
+ const np=a.t==='end'?S.p[1-S.turn]:null,keep=np?{tp:[...np.battle,...np.mana].map(c=>[c,c.tp]),h:np.hand.length,dk:np.deck.length,lk:(np.lookU||[]).slice()}:null;
  actB9(pi,a);
+ if(keep){keep.tp.forEach(([c,t])=>{c.tp=t});
+  if(np.hand.length>keep.h&&keep.dk){np.deck.unshift(np.hand.pop());np.lookU=keep.lk}
+  [S.log,S.full].forEach(L=>{if(L&&L.length&&/アンタップして|山札がない/.test(L[L.length-1]))L.pop()})}
  if(a.t==='end'){S.p.forEach(q=>{q.chg=0;q.mana.forEach(c=>{delete c.chg})})}
  else if(ch){const g=find(p,a.u);if(g&&g[0]==='mana'){g[2].chg=1;p.chg=(p.chg||0)+1}}};
 
