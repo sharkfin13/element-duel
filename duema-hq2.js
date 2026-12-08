@@ -1,6 +1,6 @@
 'use strict';
 // ===== ver 2.2: 封印 =====
-$('ver').textContent='ver 2.2(2026-12-08更新・封印)';
+$('ver').textContent='ver 2.3(2026-12-08更新・ブレイク黄枠)';
 document.head.appendChild(Object.assign(document.createElement('style'),{textContent:`
 .c .sl{position:absolute;left:0;bottom:0;background:#5a2fd0;color:#ffe9a8;font-size:10px;font-weight:800;padding:0 3px;border-radius:0 4px 0 0}
 `}));
@@ -44,3 +44,18 @@ openCard=function(pi,z,c){openBase6(pi,z,c);if(z!=='battle')return;
 const renderB6=render;
 render=function(){renderB6();if(!V)return;const m={};V.p.forEach(p=>p.battle.forEach(c=>{if(c.sl)m[c.u]=c.sl}));
  document.querySelectorAll('.c[data-u]').forEach(e=>{const n=m[e.dataset.u];if(n)e.appendChild(el('span','sl','封'+n))})};
+
+// ===== ver 2.3: シールドブレイクで手札に来たカードに黄色い枠。次のアクションで消える =====
+document.head.appendChild(Object.assign(document.createElement('style'),{textContent:`.c.brk{outline:3px solid #ffd400;outline-offset:-1px;box-shadow:0 0 8px #ffd400}`}));
+const actBase8=act;
+act=function(pi,a){const p=S.p[pi];if(!p)return;
+ const f=a.u&&a.t==='move'&&a.to==='hand'?find(p,a.u):null,isBrk=!!(f&&f[0]==='shield'),u=a.u;
+ actBase8(pi,a);
+ if(a.t==='undo')return;
+ if(!isBrk)S.p.forEach(q=>q.hand.forEach(c=>{delete c.brk}));
+ else{const g=find(p,u);if(g&&g[0]==='hand')g[2].brk=1}};
+const viewB4=view;
+view=function(v){const o=viewB4(v);o.p.forEach((q,i)=>q.hand.forEach((c,j)=>{const s=S.p[i].hand[j];if(s&&s.brk)c.brk=1}));return o};
+const renderB7=render;
+render=function(){renderB7();if(!V)return;const m=new Set();V.p.forEach(p=>p.hand.forEach(c=>{if(c.brk)m.add(String(c.u))}));
+ document.querySelectorAll('.c[data-u]').forEach(e=>{if(m.has(e.dataset.u))e.classList.add('brk')})};
