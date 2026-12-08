@@ -14,11 +14,11 @@ async function replaceCard(p,file){const u=URL.createObjectURL(file),i=new Image
  for(const q of picks){const s=await sig(q.img);let d=0;for(let k=0;k<s.length;k++)d+=Math.abs(s[k]-base[k]);if(d/s.length<6){q.img=next;n++}}
  drawPicks();close();alert(n+'枚を差し替えました。「保存」を押してください')}
 const drawBase=drawPicks;
-const EXN=['通常','超次元','GR'];
+const EXN=['通常','超次元','GR','大型'];
 drawPicks=function(){drawBase();
  const mainN=picks.filter(c=>!c.ex).reduce((a,c)=>a+c.n,0),exN=picks.filter(c=>c.ex).reduce((a,c)=>a+c.n,0);$('total').textContent=`合計 ${mainN}枚`+(exN?`(+超次元・GR ${exN}枚)`:'');
  [...$('picks').children].forEach((d,k)=>{const p=picks[k];
- const fb=el('button','s sw',EXN[p.ex||0]);fb.style.cssText='font-size:11px;padding:2px 6px;margin-top:2px';fb.onclick=()=>{p.ex=((p.ex||0)+1)%3;drawPicks()};d.appendChild(fb);
+ const fb=el('button','s sw',EXN[p.ex||0]);fb.style.cssText='font-size:11px;padding:2px 6px;margin-top:2px';fb.onclick=()=>{p.ex=((p.ex||0)+1)%4;drawPicks()};d.appendChild(fb);
  d.querySelector('img').onclick=()=>modal(b=>{b.appendChild(big(p.img));
  const l=el('label','btn','高画質な画像に差し替える'),f=el('input');f.type='file';f.accept='image/*';f.hidden=true;f.onchange=()=>f.files[0]&&replaceCard(p,f.files[0]);l.appendChild(f);b.appendChild(l)})})};
 // ===== ver 1.6: ドラッグでドロー、ダブルタップ、シールドブレイク、ダイレクトアタック =====
@@ -57,7 +57,7 @@ render=function(){renderBase();if(!V)return;
   if(c&&IMG[c.k])modal(b=>b.append(el('h2',null,`シールド${n.no}番がブレイクされた(手札に加わりました)`),big(IMG[c.k])))}
  const d=V.direct;if(d&&d.id!==seenDirect){seenDirect=d.id;modal(b=>b.appendChild(el('h2',null,`⚔ ${d.by}のダイレクトアタック!`)))}};
 // ===== ver 1.7: 遊びやすさ・見やすさの改良 =====
-$('ver').textContent='ver 2.0(2026-12-08更新・山札を隠す/元に戻す/再接続/超次元GR・カウンター/統計/山札操作)';
+$('ver').textContent='ver 2.1(2026-12-08更新・特殊大型枠/スリーブ)';
 document.head.appendChild(Object.assign(document.createElement('style'),{textContent:`
 :root{--cw:clamp(40px,12.5vw,76px)}
 body{background:radial-gradient(ellipse at top,#1b2547,#0c111f 70%) fixed}
@@ -167,7 +167,7 @@ function renderList(){const box=$('dkl');if(!box)return;box.innerHTML='';
   info.append(nm,el('div','muted',`${d.cards.filter(c=>!c.ex).reduce((a,c)=>a+c.n,0)}枚 / ${d.cards.length}種類`+(exN?` / 超次元・GR ${exN}枚`:'')));
   const bt=el('div','btns'),mk=(x,f,s)=>{const b=el('button',s?'s':'',x);b.onclick=f;bt.appendChild(b)};
   mk('使う',()=>{$('decks').value=i;showTab('play')});
-  mk('編集',()=>openEditor(i,{name:d.name,cards:d.cards.map(c=>({...c}))}),true);
+  mk('編集',()=>openEditor(i,{name:d.name,sleeve:d.sleeve,cards:d.cards.map(c=>({...c}))}),true);
   mk('削除',async()=>{if(confirm(`「${d.name}」を削除する?`)){decks.splice(i,1);await store();fillDecks()}},true);
   info.appendChild(bt);t.append(im,info);box.appendChild(t)})}
 const fillBase=fillDecks;
@@ -186,7 +186,7 @@ function statsEl(cards){const d=el('div','stats');
 function openEditor(i,w){
  modal(b=>{b.classList.add('ed');b.appendChild(el('h2',null,'デッキを編集'));
   const nm=el('input');nm.value=w.name;nm.maxLength=20;nm.style.width='100%';nm.oninput=()=>w.name=nm.value;b.appendChild(nm);
-  const tot=el('div','muted');b.appendChild(tot);const st=el('div');b.appendChild(st);const g=el('div','grid');b.appendChild(g);
+  const tot=el('div','muted');b.appendChild(tot);const st=el('div');b.appendChild(st);b.appendChild(sleeveBox(w));const g=el('div','grid');b.appendChild(g);
   const draw=()=>{g.innerHTML='';tot.textContent=`合計 ${w.cards.filter(c=>!c.ex).reduce((a,c)=>a+c.n,0)}枚(0枚にすると保存時に外れます)`;st.innerHTML='';st.appendChild(statsEl(w.cards));
    w.cards.forEach(c=>{const d=el('div','pick'+(c.n?'':' z')),im=el('img');im.src=c.img;im.onclick=()=>{modal(bb=>bb.appendChild(big(c.img)));$('mbox').onclick=null};
     d.appendChild(im);const r=el('div','row'),m=el('button','s','−'),a=el('button','s','＋');
@@ -194,14 +194,14 @@ function openEditor(i,w){
     const l=el('label','btn s sw','画像差替'),f=el('input');f.type='file';f.accept='image/*';f.hidden=true;
     f.onchange=async()=>{if(!f.files[0])return;const keep=picks;picks=w.cards;try{await replaceCard(c,f.files[0])}finally{picks=keep;if(keep.length)drawPicks()}openEditor(i,w)};
     l.appendChild(f);d.appendChild(l);
-    const fb=el('button','s sw',EXN[c.ex||0]);fb.onclick=()=>{c.ex=((c.ex||0)+1)%3;draw()};d.appendChild(fb);
+    const fb=el('button','s sw',EXN[c.ex||0]);fb.onclick=()=>{c.ex=((c.ex||0)+1)%4;draw()};d.appendChild(fb);
     const sel=(opts,cur,set)=>{const s=el('select');s.style.cssText='width:100%;font-size:11px;padding:1px;margin-top:2px';opts.forEach(([v,t])=>{const o=el('option',null,t);o.value=v;s.appendChild(o)});s.value=cur;s.onchange=()=>{set(s.value);draw()};return s};
     d.appendChild(sel([['','コスト?'],...Array.from({length:14},(_,k)=>[String(k),'コスト'+k])],Number.isInteger(c.co)?String(c.co):'',v=>{if(v==='')delete c.co;else c.co=+v}));
     d.appendChild(sel([['','文明?'],...CIV.map(x=>[x,x])],c.cv||'',v=>{if(v==='')delete c.cv;else c.cv=v}));
     g.appendChild(d)})};draw();
   const r=el('div','row'),sv=el('button',null,'保存する');
   sv.onclick=async()=>{const cards=w.cards.filter(c=>c.n>0);if(!cards.length)return alert('カードが1枚もありません');
-   decks[i]={name:(w.name||'').trim()||'デッキ',cards};const ok=await store();close();fillDecks();if(!ok)alert('端末に保存できませんでした')};
+   decks[i]={name:(w.name||'').trim()||'デッキ',cards};if(w.sleeve)decks[i].sleeve=w.sleeve;const ok=await store();close();fillDecks();if(!ok)alert('端末に保存できませんでした')};
   r.appendChild(sv);b.insertBefore(r,b.children[2])})}
 const closeBase=close;
 close=function(){closeBase();$('mbox').classList.remove('ed')};
@@ -221,16 +221,19 @@ document.head.appendChild(Object.assign(document.createElement('style'),{textCon
 .bc .bar{width:100%;background:#ffd866;border-radius:3px 3px 0 0;min-height:1px}.bc .v{font-size:10px;color:#ffd866}.bc .k{font-size:10px;color:#a3acd0}
 `}));
 // デッキ内のカードは、種類の設定(通常/超次元/GR)に従って配る
-const mkBase=mkPlayer;ZN.gr='GRゾーン';
+const mkBase=mkPlayer;ZN.gr='GRゾーン';ZN.big='大型枠';
+const withSl=d=>d.sleeve?d.cards.concat([{sleeve:d.sleeve,n:0}]):d.cards;
 mkPlayer=function(name,deck){
- const p=mkBase(name,deck.filter(c=>!c.ex));p.gr=[];p.lookU=[];
- deck.filter(c=>c.ex).forEach(c=>{if(!okImg(c.img))return;const key='k'+(++UID);IMG[key]=c.img;
-  for(let i=0;i<Math.min(40,c.n|0);i++)(c.ex===2?p.gr:p.ex).push({u:++UID,k:key,tp:0,fd:0,under:[]})});
+ const sl=deck.find(c=>c&&c.sleeve),rest=deck.filter(c=>!(c&&c.sleeve));
+ const p=mkBase(name,rest.filter(c=>!c.ex));p.gr=[];p.big=[];p.lookU=[];p.sleeveK=null;p.bigOn=false;
+ if(sl&&safeImg(sl.sleeve)&&sl.sleeve.length<700000){const k='k'+(++UID);IMG[k]=sl.sleeve;p.sleeveK=k}
+ rest.filter(c=>c.ex).forEach(c=>{if(!okImg(c.img))return;const key='k'+(++UID);IMG[key]=c.img;if(c.ex===3)p.bigOn=true;
+  for(let i=0;i<Math.min(40,c.n|0);i++)(c.ex===2?p.gr:c.ex===3?p.big:p.ex).push({u:++UID,k:key,tp:0,fd:0,under:[]})});
  shuffle(p.gr);return p};
 function cleanDeck(d){if(!d||!Array.isArray(d.cards))return null;
  const cards=d.cards.slice(0,100).filter(c=>c&&safeImg(c.img)).map(c=>{const o={img:c.img,n:Math.max(1,Math.min(40,c.n|0))};
-  if(c.ex===1||c.ex===2)o.ex=c.ex;if(Number.isInteger(c.co)&&c.co>=0&&c.co<=99)o.co=c.co;if(CIV.includes(c.cv))o.cv=c.cv;return o});
- return cards.length?{name:String(d.name||'デッキ').slice(0,20),cards}:null}
+  if(c.ex===1||c.ex===2||c.ex===3)o.ex=c.ex;if(Number.isInteger(c.co)&&c.co>=0&&c.co<=99)o.co=c.co;if(CIV.includes(c.cv))o.cv=c.cv;return o});
+ if(!cards.length)return null;const r={name:String(d.name||'デッキ').slice(0,20),cards};if(safeImg(d.sleeve)&&d.sleeve.length<700000)r.sleeve=d.sleeve;return r}
 $('saveDeck').onclick=async()=>{const cards=picks.filter(p=>p.n).map(c=>({...c}));if(!cards.length)return;const t=cards.filter(c=>!c.ex).reduce((a,c)=>a+c.n,0);
  if(t!==40&&!confirm(`通常のカードが${t}枚です(通常は40枚)。このまま保存する?`))return;
  decks.push({name:$('dname').value.trim()||'デッキ'+(decks.length+1),cards});
@@ -242,7 +245,7 @@ let HIST=[];
 const viewBase2=view;
 view=function(v){const o=viewBase2(v);
  o.canUndo=!!HIST.length&&(mode==='solo'||HIST[HIST.length-1].pi===v);
- o.p.forEach((q,i)=>{const p=S.p[i],me=i===v,lk=(p.lookU||[]).length;q.lookN=lk;q.gr=(p.gr||[]).map(hid);q.grN=q.gr.length;
+ o.p.forEach((q,i)=>{const p=S.p[i],me=i===v,lk=(p.lookU||[]).length;q.lookN=lk;q.gr=(p.gr||[]).map(hid);q.grN=q.gr.length;q.big=(p.big||[]).map(vis);q.bigOn=!!p.bigOn;q.sleeve=p.sleeveK||null;
   if(mode!=='solo')q.deck=me?p.deck.map((c,j)=>j<lk?vis(c):hid(c)):[];
   ['battle','mana','ex'].forEach(z=>q[z].forEach((c,j)=>{const s=p[z][j];if(s&&s.ct)c.ct=s.ct}))});
  return o};
@@ -381,3 +384,69 @@ function retryGuest(){if(mode!=='guest')return;clearTimeout(gtimer);netb.style.d
  netb.textContent='⚠ 接続が切れました。再接続しています…';
  gtimer=setTimeout(()=>{if(mode!=='guest')return;if(peer&&!peer.destroyed&&!peer.disconnected)dialGuest();else makeGuest()},3000)}
 $('join').onclick=()=>{const d=deckNow(),id=d&&roomId();if(!id||!netReady())return;guestStart(id,d.cards)};
+// ===== ver 2.1: 特殊大型枠 / スリーブ =====
+document.head.appendChild(Object.assign(document.createElement('style'),{textContent:`
+.a-big{grid-column:1/-1}.a-big .cards{min-height:calc(var(--ch)*2.4)}
+.a-big .c{width:calc(var(--cw)*2.4);height:calc(var(--ch)*2.4)}
+.slb{margin:6px 0;padding:6px;border:1px dashed #ffd866;border-radius:8px}
+.slb .pv{width:52px;height:auto;aspect-ratio:207/281;border-radius:5px;background:#3b4680 center/cover;border:1px solid #8590c8;flex:none}
+.slb .smp{padding:2px;background:#303a62;border-radius:6px}.slb .smp img{width:44px;display:block;border-radius:4px}
+`}));
+const kiB=keysIn;keysIn=function(v){const s=kiB(v);v.p.forEach(p=>{if(p.sleeve)s.add(p.sleeve)});return s};
+const sideB2=side;
+side=function(box,pi,flip){sideB2(box,pi,flip);const p=V.p[pi];if(!p.bigOn)return;
+ const bt=box.querySelector('.a-battle');if(!bt)return;
+ const a=el('div','area a-big');a.dataset.zone='big';a.dataset.pi=pi;a.appendChild(el('div','zl','大型枠 '+p.big.length));
+ const r=el('div','cards');p.big.forEach(c=>r.appendChild(boardCard(pi,'big',c,()=>tapCard(pi,'big',c))));a.appendChild(r);flip?bt.before(a):bt.after(a)};
+const openBase5=openCard;
+openCard=function(pi,z,c){openBase5(pi,z,c);if(!canOp(pi)||z==='big'||!V.p[pi].bigOn)return;
+ const mb=$('mbox'),r=el('div','row'),x=el('button','s','大型枠へ');x.onclick=()=>{close();send({t:'move',u:c.u,to:'big'},pi)};r.appendChild(x);mb.insertBefore(r,mb.lastElementChild)};
+const renderB5=render;
+render=function(){renderB5();if(!V)return;
+ [[$('top'),1-ME],[$('bottom'),ME]].forEach(([box,pi])=>{const k=V.p[pi].sleeve,src=k&&IMG[k];if(!src)return;
+  box.querySelectorAll('.c.back').forEach(e=>{e.style.backgroundImage=`url("${src}")`;e.style.backgroundSize='cover';e.style.backgroundPosition='center'})})};
+$('solo').onclick=()=>{const d=deckNow();if(!d)return;const d2=decks[+$('decks2').value]||d;quit();mode='solo';newGame(['自分',withSl(d)],['相手側',withSl(d2)]);push()};
+$('host').onclick=()=>{const d=deckNow(),id=d&&roomId();if(!id||!netReady())return;hostStart(id,withSl(d),null)};
+$('join').onclick=()=>{const d=deckNow(),id=d&&roomId();if(!id||!netReady())return;guestStart(id,withSl(d))};
+// スリーブのサンプル(その場で描くので、画像ファイルは不要)
+const smpCache={};
+function sleeveSample(n){if(smpCache[n])return smpCache[n];
+ const W=414,H=562,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+ let sd=n*7919+11;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+ const frame=col=>{g.strokeStyle=col;g.lineWidth=10;g.strokeRect(14,14,W-28,H-28);g.lineWidth=3;g.strokeRect(32,32,W-64,H-64)};
+ const grad=(a,b,vert)=>{const q=vert?g.createLinearGradient(0,0,0,H):g.createLinearGradient(0,0,W,H);q.addColorStop(0,a);q.addColorStop(1,b);g.fillStyle=q;g.fillRect(0,0,W,H)};
+ if(n===0){grad('#16275a','#070c20');g.strokeStyle='#d9b24a44';g.lineWidth=2;
+  for(let i=-H;i<W+H;i+=46){g.beginPath();g.moveTo(i,0);g.lineTo(i+H,H);g.moveTo(i+H,0);g.lineTo(i,H);g.stroke()}
+  frame('#e0b84f');g.save();g.translate(W/2,H/2);g.rotate(Math.PI/4);g.fillStyle='#0b1230';g.strokeStyle='#e0b84f';g.lineWidth=8;g.fillRect(-92,-92,184,184);g.strokeRect(-92,-92,184,184);g.restore();
+  g.fillStyle='#e0b84f';g.beginPath();g.arc(W/2,H/2,36,0,7);g.fill();g.fillStyle='#0b1230';g.beginPath();g.arc(W/2,H/2,16,0,7);g.fill()}
+ else if(n===1){grad('#240404','#9c1d0c',true);
+  for(let i=0;i<46;i++){const x=rnd()*W,h=120+rnd()*300,w=26+rnd()*54;g.fillStyle=`rgba(255,${90+rnd()*150|0},20,.3)`;
+   g.beginPath();g.moveTo(x-w,H);g.quadraticCurveTo(x-w*.2,H-h*.5,x,H-h);g.quadraticCurveTo(x+w*.2,H-h*.5,x+w,H);g.fill()}
+  frame('#ffb347');g.fillStyle='#240404';g.strokeStyle='#ffb347';g.lineWidth=6;g.beginPath();g.arc(W/2,H/2,70,0,7);g.fill();g.stroke();
+  g.fillStyle='#ff6a1a';g.beginPath();g.moveTo(W/2,H/2-50);g.quadraticCurveTo(W/2+46,H/2+10,W/2,H/2+48);g.quadraticCurveTo(W/2-46,H/2+10,W/2,H/2-50);g.fill()}
+ else if(n===2){grad('#0b2f19','#2f7d3a');
+  for(let i=0;i<90;i++){g.save();g.translate(rnd()*W,rnd()*H);g.rotate(rnd()*6.28);g.fillStyle=`rgba(${90+rnd()*80|0},${170+rnd()*70|0},${70+rnd()*60|0},.3)`;
+   g.beginPath();g.ellipse(0,0,8+rnd()*12,26+rnd()*34,0,0,7);g.fill();g.restore()}
+  frame('#d6f0a0');g.fillStyle='#0b2f19';g.strokeStyle='#d6f0a0';g.lineWidth=6;g.beginPath();g.arc(W/2,H/2,70,0,7);g.fill();g.stroke();
+  g.fillStyle='#8fd16a';for(let k=0;k<5;k++){g.save();g.translate(W/2,H/2);g.rotate(k*1.2566);g.beginPath();g.ellipse(0,-30,14,32,0,0,7);g.fill();g.restore()}}
+ else{const q=g.createRadialGradient(W/2,H/2,20,W/2,H/2,H*.75);q.addColorStop(0,'#3a1a78');q.addColorStop(1,'#05020f');g.fillStyle=q;g.fillRect(0,0,W,H);
+  for(let i=0;i<150;i++){g.fillStyle=`rgba(255,240,${180+rnd()*70|0},${.25+rnd()*.6})`;g.beginPath();g.arc(rnd()*W,rnd()*H,.6+rnd()*2.2,0,7);g.fill()}
+  frame('#b79cff');g.strokeStyle='#b79cff';g.lineWidth=5;g.beginPath();g.ellipse(W/2,H/2,110,34,-.4,0,7);g.stroke();
+  g.fillStyle='#8a63e0';g.beginPath();g.arc(W/2,H/2,52,0,7);g.fill();g.strokeStyle='#b79cff';g.beginPath();g.ellipse(W/2,H/2,110,34,-.4,3.5,6.2);g.stroke()}
+ return smpCache[n]=c.toDataURL('image/jpeg',.9)}
+// デッキ編集に付けるスリーブの設定
+function sleeveBox(w){const box=el('div','slb');
+ const draw=()=>{box.innerHTML='';box.appendChild(el('div','zl','スリーブ(カードの裏面)'));
+  const r=el('div','row'),pv=el('div','pv');if(w.sleeve)pv.style.backgroundImage=`url("${w.sleeve}")`;else pv.className='pv c back';r.appendChild(pv);
+  const l=el('label','btn s','好きな画像を選ぶ'),f=el('input');f.type='file';f.accept='image/*';f.hidden=true;
+  f.onchange=()=>{const file=f.files[0];if(!file)return;const u=URL.createObjectURL(file),im=new Image();
+   im.onload=()=>{const c=document.createElement('canvas');c.width=414;c.height=562;const g=c.getContext('2d'),k=Math.max(414/im.width,562/im.height),dw=im.width*k,dh=im.height*k;
+    g.drawImage(im,(414-dw)/2,(562-dh)/2,dw,dh);w.sleeve=c.toDataURL('image/jpeg',.9);URL.revokeObjectURL(u);draw()};
+   im.onerror=()=>{URL.revokeObjectURL(u);alert('画像を読み込めませんでした')};im.src=u};
+  l.appendChild(f);r.appendChild(l);
+  if(w.sleeve){const x=el('button','s','標準に戻す');x.onclick=()=>{delete w.sleeve;draw()};r.appendChild(x)}
+  box.appendChild(r);
+  box.appendChild(el('div','zl','サンプル'));const sr=el('div','row');
+  for(let n=0;n<4;n++){const b=el('button','smp'),im=el('img');im.src=sleeveSample(n);b.appendChild(im);b.onclick=()=>{w.sleeve=sleeveSample(n);draw()};sr.appendChild(b)}
+  box.appendChild(sr)};
+ draw();return box}
