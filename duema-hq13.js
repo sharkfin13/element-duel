@@ -1,6 +1,20 @@
 // ver 2.18: 画像を順番に集める(名前→公式で探す→貼り付け→次へ)
 let CPASTE=null;
 document.addEventListener('paste',e=>{if(!CPASTE)return;const f=[...(e.clipboardData&&e.clipboardData.files||[])].find(f=>f.type.startsWith('image/'));if(!f)return;e.preventDefault();CPASTE(f)});
+// ---- カード番号 → 公式の画像URLへ直接 ----
+let NUMS={};try{NUMS=JSON.parse(localStorage.getItem('dm_nums')||'{}')}catch(e){}
+const saveNums=()=>{try{localStorage.setItem('dm_nums',JSON.stringify(NUMS))}catch(e){}};
+function cardId(t){t=String(t||'').normalize('NFKC').trim();if(!t)return null;
+ let m=/^(dm[a-z0-9]+)-([a-z]*\d+[a-z]?)$/i.exec(t);if(m)return (m[1]+'-'+m[2]).toLowerCase();
+ m=/^([a-z]*\d*[a-z]+\d+[a-z]*|[a-z]+\d+)\s*([a-z]*)\s*(\d+)\s*[\/]\s*\w+/i.exec(t.replace(/[()\[\]]/g,' '));
+ if(!m)return null;let p=m[1].toLowerCase();if(!p.startsWith('dm'))p='dm'+p;return p+'-'+(m[2]||'').toLowerCase()+m[3].padStart(3,'0')}
+function numBox(key){const d=el('div','peel');d.appendChild(el('div','zl','カード番号(カード左下の「RP17 3/95」のような文字)を入れると、公式の画像に直接飛べます'));
+ const r=el('div','row'),nm=el('input');nm.placeholder='例: RP17 3/95';nm.value=NUMS[key]||'';nm.style.flex='1';
+ nm.oninput=()=>{const v=nm.value.trim();if(v)NUMS[key]=v;else delete NUMS[key];saveNums()};
+ const open=(kind)=>{const id=cardId(nm.value);if(!id)return alert('カード番号を「RP17 3/95」の形で入れてください');
+  window.open(kind==='img'?'https://dm.takaratomy.co.jp/wp-content/card/cardimage/'+id+'.jpg':'https://dm.takaratomy.co.jp/card/detail/?id='+id,'_blank','noopener')};
+ const a=el('button',null,'🖼 画像を開く'),b=el('button','s','カードのページ');a.onclick=()=>open('img');b.onclick=()=>open('page');
+ r.append(nm,a,b);d.appendChild(r);d.appendChild(el('div','muted','開いた画像を長押しして「コピー」(または保存)→ 戻って貼り付け'));return d}
 function collect(i,w,idx){
  const list=w.cards.filter(c=>c.n>0);if(idx>=list.length){CPASTE=null;alert('最後まで終わりました。「保存する」を押してください');return openEditor(i,w)}
  const c=list[idx],key=keyOf(c.img);
@@ -13,7 +27,7 @@ function collect(i,w,idx){
   const side=el('div');side.style.flex='1';
   const nm=el('input');nm.placeholder='カード名を入れる';nm.value=NAMES[key]||'';nm.style.width='100%';
   nm.oninput=()=>{const v=nm.value.trim();if(v)NAMES[key]=v;else delete NAMES[key];saveNames()};
-  side.append(nm,el('div','muted','①「公式で探す」→ ②画像を長押しでコピー → ③ここに戻って「貼り付けて次へ」'));r.appendChild(side);b.appendChild(r);
+  side.append(nm,el('div','muted','番号がわかれば「画像を開く」が早いです'));r.appendChild(side);b.appendChild(r);b.appendChild(numBox(key));
   const g=el('button',null,'🔎 公式で探す');g.style.cssText='display:block;width:100%;margin:6px 0;padding:12px';
   g.onclick=()=>{const v=(nm.value||'').trim();if(!v)return alert('先にカード名を入れてください');window.open('https://www.google.com/search?q='+encodeURIComponent(v+' デュエマ site:dm.takaratomy.co.jp'),'_blank','noopener')};
   const p=el('button',null,'📋 貼り付けて次へ');p.style.cssText='display:block;width:100%;margin:6px 0;padding:12px';
@@ -25,6 +39,10 @@ function collect(i,w,idx){
   bk.onclick=()=>{CPASTE=null;collect(i,w,Math.max(0,idx-1))};sk.onclick=next;en.onclick=()=>{CPASTE=null;openEditor(i,w)};
   rw.append(bk,sk,en);b.append(g,p,fl,rw)});
  CPASTE=put}
+const modalB18=modal;
+modal=function(build){modalB18(build);
+ if(!EDBACK)return;const b=$('mbox'),im=b.querySelector('img.big');if(!im||b.querySelector('.numbx'))return;
+ const x=numBox(keyOf(im.src));x.classList.add('numbx');(b.querySelector('.pastebtn')||b.querySelector('.swbig')||im).after(x)};
 const oeB18=openEditor;
 openEditor=function(i,w){oeB18(i,w);const box=$('mbox').querySelector('.bulk');if(!box||box.querySelector('.coll'))return;
  const x=el('button','coll','📥 画像を順番に集める');x.style.cssText='display:block;width:100%;margin:6px 0;padding:12px';x.onclick=()=>{close();collect(i,w,0)};box.appendChild(x)};
