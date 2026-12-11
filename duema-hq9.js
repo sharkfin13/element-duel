@@ -1,8 +1,9 @@
 // ver 2.14: カード効果の記録・発動・スライド表示
 let MAC={};try{MAC=JSON.parse(localStorage.getItem('dm_macros')||'{}')}catch(e){}
 const saveMac=()=>{try{localStorage.setItem('dm_macros',JSON.stringify(MAC))}catch(e){}};
-let REC=null,PLAY=false,FXON=false;
+let PLAY=false,FXON=false;
 const mkey=c=>c&&c.k&&IMG[c.k]?keyOf(IMG[c.k]):null;
+const sendB14=send;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const ZJ={deck:'山札',hand:'手札',battle:'バトルゾーン',shield:'シールド',mana:'マナ',grave:'墓地',ex:'超次元など'};
 function zoneOf(pi,u){const p=V&&V.p[pi];if(!p)return null;for(const z of Object.keys(ZJ)){if((p[z]||[]).some(c=>c.u===u))return z}return null}
@@ -13,27 +14,6 @@ function stepText(s){
  if(s.t==='flip')return '裏返す';
  if(s.t==='move'){const who=s.sel==='this'?'このカード':ZJ[s.from]+'の'+(s.sel==='top'?'一番上':'選んだ1枚');return who+'を'+ZJ[s.to]+(s.to==='deck'?(s.bottom?'の下':'の上'):'')+'へ'}
  return s.t}
-// ---- 記録 ----
-const sendB14=send;
-send=function(a,pi){
- if(REC&&!PLAY&&a&&typeof a==='object'){
-  const p=pi==null?ME:pi;let s=null;
-  if(a.t==='draw'||a.t==='shuffle')s={t:a.t};
-  else if(a.u&&['move','tap','flip'].includes(a.t)){
-   const from=zoneOf(p,a.u);
-   if(from){const sel=a.u===REC.u?'this':(from==='deck'&&V.p[p].deck[0]&&V.p[p].deck[0].u===a.u?'top':'ask');
-    s={t:a.t,from,sel};if(a.t==='move'){s.to=a.to;if(a.bottom)s.bottom=1}}}
-  if(s){REC.steps.push(s);recBar()}
- }
- return sendB14(a,pi)};
-function recBar(){
- let b=$('recbar');if(!REC){if(b)b.remove();return}
- if(!b){b=el('div');b.id='recbar';b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99;background:#7a1020;color:#fff;padding:6px 8px;font-size:13px;display:flex;gap:6px;align-items:center;flex-wrap:wrap';document.body.appendChild(b)}
- b.innerHTML='';b.appendChild(el('span',null,`● 記録中(${REC.steps.length}手)`));
- const ok=el('button','s','停止して保存'),rs=el('button','s','やり直し'),ca=el('button','s','中止');
- ok.onclick=()=>{if(REC.steps.length){MAC[REC.key]=REC.steps;saveMac()}REC=null;recBar();alert('効果を保存しました。カードメニューの「発動」で再生できます')};
- rs.onclick=()=>{REC.steps=[];recBar()};ca.onclick=()=>{REC=null;recBar()};
- b.append(ok,rs,ca)}
 // ---- スライド表示(FLIP) ----
 const renderB14=render;
 render=function(){
@@ -43,6 +23,7 @@ render=function(){
  if(!on)return;
  document.querySelectorAll('.c[data-u]').forEach(e=>{
   const ar=e.closest('.area');if(!ar)return;
+  // 持ち主が変わらないので uid だけで探す(相手の山札など)
   let r=before['' +ar.dataset.pi+'/'+e.dataset.u];
   if(!r){const d=document.querySelector('.a-deck[data-pi="'+ar.dataset.pi+'"] .c');if(d&&d!==e)r=d.getBoundingClientRect()}
   if(!r)return;const n=e.getBoundingClientRect(),dx=r.left-n.left,dy=r.top-n.top;
@@ -81,20 +62,17 @@ async function playMacro(pi,c){
    }
    sendB14(a,pi);await wait(900)}
  }finally{PLAY=false;FXON=false;playBar(null);if(mode!=='solo')sendB14({t:'fx',on:0},pi);else{S&&(S.fx=0)}render()}}
-// ---- カードメニュー ----
+// ---- カードメニュー(発動は一番上) ----
 const openB14=openCard;
 openCard=function(pi,z,c){openB14(pi,z,c);
- if(!canOp(pi)||z==='big'||!c.k||!IMG[c.k]||REC||PLAY)return;
- const mb=$('mbox'),end=mb.lastElementChild;if(!end)return;
- const k=mkey(c),r=el('div','row');
- if(MAC[k]){const g=el('button',null,'▶ 発動('+MAC[k].length+'手)');g.onclick=()=>{close();playMacro(pi,c)};r.appendChild(g);
-  const li=el('button','s','手順を見る');li.onclick=()=>alert(MAC[k].map((s,i)=>(i+1)+'. '+stepText(s)).join('\n'));r.appendChild(li);
-  const d=el('button','s','記録を消す');d.onclick=()=>{delete MAC[k];saveMac();close()};r.appendChild(d)}
- const rc=el('button','s',MAC[k]?'効果を記録し直す':'効果を記録');
- rc.onclick=()=>{close();REC={key:k,u:c.u,steps:[]};recBar();alert('これから行う操作(ドロー・カードの移動・タップなど)を記録します。このカード自体の移動は「このカード」として記録され、他のカードは発動時に選べます。終わったら上の「停止して保存」を押してください')};
- r.appendChild(rc);mb.insertBefore(r,end)};
+ if(!canOp(pi)||z==='big'||!c.k||!IMG[c.k]||PLAY)return;
+ const k=mkey(c);if(!MAC[k])return;
+ const mb=$('mbox'),r=el('div','row');
+ const g=el('button',null,'▶ 発動('+MAC[k].length+'手)');g.onclick=()=>{close();playMacro(pi,c)};r.appendChild(g);
+ const li=el('button','s','手順を見る');li.onclick=()=>alert(MAC[k].map((s,i)=>(i+1)+'. '+stepText(s)).join('\n'));r.appendChild(li);
+ mb.prepend(r)};
 // 画像差し替え時に引き継ぎ
 const repB14=replaceCard;
 replaceCard=async function(p,file){const before=picks.map(q=>[q,keyOf(q.img)]);await repB14(p,file);
  before.forEach(([q,k])=>{const nk=keyOf(q.img);if(nk!==k&&MAC[k]){MAC[nk]=MAC[k]}});saveMac()};
-const _v=$('ver');if(_v)_v.textContent='ver 2.14(2026-12-11更新・効果の記録/発動とスライド表示)';
+const _v=$('ver');if(_v)_v.textContent='ver 2.14';
